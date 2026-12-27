@@ -145,6 +145,8 @@ jobs:
 
       - name: Build migration bundle
         run: |
+          # The tool reads the project before it builds it, and cannot without a restore.
+          dotnet restore backend/src/CMPlus.Infrastructure --runtime linux-x64
           dotnet ef migrations bundle \
             --self-contained -r linux-x64 \
             --project backend/src/CMPlus.Infrastructure/CMPlus.Infrastructure.csproj \

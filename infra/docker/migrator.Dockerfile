@@ -15,7 +15,13 @@ WORKDIR /src
 # The version of Microsoft.EntityFrameworkCore.* in CMPlus.Infrastructure.csproj.
 RUN dotnet tool install --tool-path /tools dotnet-ef --version 10.0.10
 
+# Restore first, copying only project files, so that it is cached while only .cs files change.
 COPY backend/Directory.Build.props ./
+COPY backend/src/CMPlus.Domain/CMPlus.Domain.csproj src/CMPlus.Domain/
+COPY backend/src/CMPlus.Application/CMPlus.Application.csproj src/CMPlus.Application/
+COPY backend/src/CMPlus.Infrastructure/CMPlus.Infrastructure.csproj src/CMPlus.Infrastructure/
+RUN dotnet restore src/CMPlus.Infrastructure --runtime linux-x64
+
 COPY backend/src/ src/
 # Infrastructure is the startup project too: it references EntityFrameworkCore.Design and holds the
 # design-time factory. WebApi has neither (LayeringTests forbids it), so the tool cannot start there.
