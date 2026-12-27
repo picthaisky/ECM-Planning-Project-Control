@@ -90,7 +90,7 @@ jobs:
       # always relative to GITHUB_WORKSPACE regardless of the working-directory default above,
       # so the pattern doesn't need a backend/ prefix to still match every csproj.
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
@@ -339,7 +339,7 @@ jobs:
       # Same cache key as the `backend` job (see its comment) - this job restores the same
       # solution, so it benefits from the same warm cache instead of needing its own.
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
@@ -472,7 +472,7 @@ jobs:
         run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Trivy vulnerability DB
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/trivy-cache
           key: trivy-db-${{ steps.date.outputs.date }}
