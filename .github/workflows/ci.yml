@@ -115,7 +115,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dotnet-test-results
           # actions/upload-artifact's `path` is resolved from GITHUB_WORKSPACE, not the job's
@@ -403,7 +403,7 @@ jobs:
 
       - name: Upload migration smoke test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: migration-smoke-test-results
           path: TestResults-migration-smoke
@@ -525,7 +525,7 @@ jobs:
 
       - name: Upload Trivy report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-${{ matrix.name }}
           path: ${{ runner.temp }}/trivy-out/${{ matrix.name }}-trivy.txt
@@ -588,7 +588,7 @@ jobs:
       # a clean run has nothing to inspect.
       - name: Upload gitleaks report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gitleaks-report
           path: ${{ runner.temp }}/gitleaks/gitleaks-report.sarif
