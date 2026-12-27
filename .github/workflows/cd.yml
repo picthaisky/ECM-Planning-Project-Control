@@ -105,7 +105,7 @@ jobs:
         with:
           ref: ${{ inputs.image_sha }}   # migrate from the SAME commit the promoted image was built from
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
