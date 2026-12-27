@@ -10,7 +10,7 @@
 #
 #   dotnet/sdk:10.0          -> the digest of api.Dockerfile
 #   dotnet/runtime-deps:10.0 -> sha256:14ef568e29509363c849d0817d7cce71220d0c8b14d30911546320c956c09329
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:ed034a8bf0b24ded0cbbac07e17825d8e9ebfe21e308191d0f7421eaf5ad4664 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 WORKDIR /src
 # The version of Microsoft.EntityFrameworkCore.* in CMPlus.Infrastructure.csproj.
 RUN dotnet tool install --tool-path /tools dotnet-ef --version 10.0.10

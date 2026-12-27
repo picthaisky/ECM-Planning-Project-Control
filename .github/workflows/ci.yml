@@ -520,7 +520,7 @@ jobs:
             echo '```'
             cat "${RUNNER_TEMP}/trivy-out/${{ matrix.name }}-trivy.txt"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
           exit "$scan_status"
 
@@ -623,6 +623,22 @@ jobs:
 
       - name: Run the stack
         run: bash deploy/check-stack.sh
+
+      # As the Scan stage of the Jenkinsfile: an image with a fixable High or Critical is not published
+      # to Harbor, so find that out here. The `images` job scans api and web. The proxy has no code of this
+      # repository, so it is only reported.
+      - name: Scan the images only this stack has
+        if: always()
+        run: |
+          tag="sha-$(git rev-parse HEAD | cut -c1-12)"
+          scan() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "${GITHUB_WORKSPACE}/.trivyignore:/tmp/.trivyignore:ro" "${TRIVY_IMAGE}" image --quiet \
+              --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /tmp/.trivyignore --exit-code "$2" \
+              "ci.local/cmplus/cmplus-$1:$tag"
+          }
+          scan proxy 0
+          scan migrator 1
 
   # Single required status check for branch protection - covers both stacks, the gitleaks
   # secret scan, and (S1-DO-01) the container image build/scan. Add future required jobs to
