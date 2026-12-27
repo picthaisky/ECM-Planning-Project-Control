@@ -316,7 +316,7 @@ jobs:
 
       - name: Upload raw + aggregate results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-nightly-results-${{ github.run_id }}
           path: tests/perf/results/
@@ -692,7 +692,7 @@ jobs:
 
       - name: Upload raw + aggregate frame-rate results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-nightly-frontend-results-${{ github.run_id }}
           path: tests/perf/results/
@@ -706,7 +706,7 @@ jobs:
       # directories are typically near-empty on an all-green last run.
       - name: Upload last-run Playwright report (best-effort; only the final iteration survives)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-nightly-frontend-playwright-report-${{ github.run_id }}
           path: |
