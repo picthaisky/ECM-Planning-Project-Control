@@ -67,6 +67,7 @@ env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   NODE_VERSION: '22'
+  TRIVY_IMAGE: aquasec/trivy:0.72.0@sha256:cffe3f5161a47a6823fbd23d985795b3ed72a4c806da4c4df16266c02accdd6f
 
 jobs:
   backend:
@@ -490,8 +491,6 @@ jobs:
       # known NU1903 Microsoft.OpenApi advisory already accepted in the NuGet scan step) -
       # any OTHER high/critical finding, on either image, still fails the build.
       - name: Scan image for CVEs (Trivy)
-        env:
-          TRIVY_IMAGE: aquasec/trivy:0.72.0@sha256:cffe3f5161a47a6823fbd23d985795b3ed72a4c806da4c4df16266c02accdd6f
         run: |
           set -u
           mkdir -p "${RUNNER_TEMP}/trivy-cache" "${RUNNER_TEMP}/trivy-out"

@@ -35,6 +35,8 @@ RUN npm run build
 # stale between this file's edits and the next one, not just today's list.
 FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de AS final
 
+# The day of the build (deploy/build-images.sh): a cached layer would keep old packages.
+ARG PACKAGES_AS_OF=""
 RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/*
 
 COPY infra/docker/web.nginx.conf /etc/nginx/conf.d/default.conf

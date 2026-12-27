@@ -22,11 +22,12 @@ build() {
 }
 
 context="$(mktemp)"
+today="$(date -u +%Y-%m-%d)"
 trap 'rm -f "$context"' EXIT
 trap 'exit 143' HUP INT TERM
 
-build api HEAD --file infra/docker/api.Dockerfile --build-arg APP_VERSION="$IMAGE_TAG"
-build web HEAD --file infra/docker/web.Dockerfile --build-arg VITE_BUILD_ID="$IMAGE_TAG"
+build api HEAD --file infra/docker/api.Dockerfile --build-arg APP_VERSION="$IMAGE_TAG" --build-arg PACKAGES_AS_OF="$today"
+build web HEAD --file infra/docker/web.Dockerfile --build-arg VITE_BUILD_ID="$IMAGE_TAG" --build-arg PACKAGES_AS_OF="$today"
 build migrator HEAD --file infra/docker/migrator.Dockerfile
-build proxy HEAD --file infra/docker/proxy.Dockerfile
+build proxy HEAD --file infra/docker/proxy.Dockerfile --build-arg PACKAGES_AS_OF="$today"
 build mssql HEAD:infra/docker/mssql

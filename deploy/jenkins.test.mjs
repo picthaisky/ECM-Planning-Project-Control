@@ -109,6 +109,21 @@ describe('Jenkinsfile', () => {
     assert.deepEqual(built, used)
     assert.deepEqual(published, used)
   })
+
+  it('takes the fixes of Alpine on the day of the build, not from a cached layer', () => {
+    const lines = read('./build-images.sh').split('\n')
+    for (const name of ['api', 'web', 'proxy']) {
+      const dockerfile = read(`../infra/docker/${name}.Dockerfile`)
+      const day = dockerfile.lastIndexOf('ARG PACKAGES_AS_OF')
+      assert.ok(day > dockerfile.lastIndexOf('\nFROM ') && day < dockerfile.indexOf('apk upgrade --no-cache', day), `${name}: the upgrade does not follow the day in the last stage`)
+      assert.match(lines.find((line) => line.startsWith(`build ${name} `)), /--build-arg PACKAGES_AS_OF="\$today"/)
+    }
+  })
+
+  it('scans with the version of the scanner that ci.yml has', () => {
+    const pin = /aquasec\/trivy:[\d.]+@sha256:[0-9a-f]{64}/g
+    assert.equal(new Set([...text.matchAll(pin), ...read('../.github/workflows/ci.yml').matchAll(pin)].map(String)).size, 1)
+  })
 })
 
 describe('in-container.sh', () => {

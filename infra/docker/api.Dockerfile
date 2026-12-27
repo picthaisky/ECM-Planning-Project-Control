@@ -38,7 +38,11 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:9dd98219c969bce690111b00
 
 # Real globalization (ICU), not invariant mode: Thai-first UI needs correct th-TH date/number
 # formatting from the API (currency, dates) - see CLAUDE.md conventions.
-RUN apk add --no-cache icu-libs tzdata \
+# The upgrade brings fixes that Alpine has and the pinned base image does not have yet.
+# PACKAGES_AS_OF is the day of the build (deploy/build-images.sh): a cached layer would keep old packages.
+ARG PACKAGES_AS_OF=""
+RUN apk upgrade --no-cache \
+    && apk add --no-cache icu-libs tzdata \
     && rm -rf /var/cache/apk/*
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 
