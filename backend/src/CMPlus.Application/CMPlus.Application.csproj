@@ -2,7 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="MediatR" Version="12.5.0" />
-    <PackageReference Include="FluentValidation" Version="11.11.0" />
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
     <!-- Abstractions only (no concrete provider) - needed for L-04 (security review sprint-12.md):
          GetPhotoContentQueryHandler logs a Warning, with the photo id (never the storage key), when
