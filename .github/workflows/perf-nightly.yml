@@ -122,7 +122,7 @@ jobs:
       RUN_TRIGGER: ${{ github.event_name }}
       RESULTS_DIR: ${{ github.workspace }}/tests/perf/results
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -435,7 +435,7 @@ jobs:
       # never confused with the other job's.
       COMPOSE_PROJECT_NAME: cmplus-perf-web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v5
         with:

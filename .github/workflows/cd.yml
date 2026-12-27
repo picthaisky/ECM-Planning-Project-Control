@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.target == 'production' && 'production-migrations' || 'staging' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.image_sha }}   # migrate from the SAME commit the promoted image was built from
 

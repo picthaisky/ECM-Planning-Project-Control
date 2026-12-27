@@ -79,7 +79,7 @@ jobs:
         # proper top-level split; every dotnet command below is relative to that folder.
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -185,7 +185,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v5
         with:
@@ -330,7 +330,7 @@ jobs:
       # here.
       CMPLUS_TEST_MSSQL_CONNECTION: "Server=localhost,1433;Database=CMPlusDb;User Id=cmplus_app;Password=Ch4ngeMe!CIApp1;TrustServerCertificate=True;"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -436,7 +436,7 @@ jobs:
           - name: web
             dockerfile: infra/docker/web.Dockerfile
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # GHCR requires an all-lowercase repository path and GitHub Actions expressions have
       # no built-in case-folding function, so `github.repository_owner` (usually already
@@ -562,7 +562,7 @@ jobs:
       # fetch-depth: 0 - scan the full history, not just the PR head. A secret added in an
       # earlier commit of the branch and "removed" in a later one is still in the objects
       # that get merged, and is still compromised.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -611,7 +611,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v5
         with:
