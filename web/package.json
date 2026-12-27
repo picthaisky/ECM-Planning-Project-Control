@@ -33,7 +33,7 @@
     "@fontsource/bai-jamjuree": "^5.3.0",
     "@fontsource/ibm-plex-sans-thai": "^5.3.0",
     "@playwright/test": "^1.62.0",
-    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^24.13.2",
