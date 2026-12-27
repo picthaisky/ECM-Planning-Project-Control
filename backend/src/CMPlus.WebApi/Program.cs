@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using CMPlus.Application;
 using CMPlus.Application.Abstractions;
 using CMPlus.Infrastructure;
+using CMPlus.Infrastructure.Persistence.Seed;
 using CMPlus.WebApi.Auth;
 using CMPlus.WebApi.ErrorHandling;
 using CMPlus.WebApi.HealthChecks;
@@ -19,6 +20,13 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.IdentityModel.Tokens;
+
+// `dotnet CMPlus.WebApi.dll seed-staging` creates the UAT accounts and exits: the one-shot `seed`
+// service of infra/staging/docker-compose.yml. It never starts the web host.
+if (args is [StagingSeedCommand.Name])
+{
+    return await StagingSeedCommand.RunAsync(Environment.GetEnvironmentVariable, Console.Out);
+}
 
 // Sprint 4 perf finding (docs/perf/baseline.md): a k6 run at 20 concurrent VUs starting
 // instantly showed P95=108ms/P99=145ms/max=410ms against the WBS tree endpoint, breaching the
@@ -256,9 +264,11 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => fa
 // WebApi (a DbContext health check would force an EF Core assembly reference here, which
 // CMPlus.Architecture.Tests explicitly forbids) - Infrastructure remains the only place that
 // talks to EF Core.
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = _ => true }).AllowAnonymous();
+// The body also names the running version, which is what the deployment pipeline waits for.
+app.MapHealthChecks("/health/ready", ReadinessResponseWriter.CreateOptions(app.Configuration)).AllowAnonymous();
 
 app.Run();
+return 0;
 
 // Makes the top-level-statements-generated Program class accessible to
 // WebApplicationFactory<Program> from the test assemblies (Microsoft.AspNetCore.Mvc.Testing

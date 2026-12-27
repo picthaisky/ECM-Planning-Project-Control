@@ -1,5 +1,7 @@
 using System.Net;
+using System.Text.Json;
 using CMPlus.Application.Abstractions;
+using CMPlus.WebApi.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,5 +71,38 @@ public class HealthCheckEndpointsTests : IClassFixture<CustomWebApplicationFacto
         var response = await client.GetAsync("/health/live");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    /// <summary>The deployment waits for exactly this version (deploy/portainer.mjs wait-healthy), so it
+    /// must be in the body whatever the status, and nothing else about the server may be.</summary>
+    [Theory]
+    [InlineData(true, "Healthy")]
+    [InlineData(false, "Unhealthy")]
+    public async Task Ready_Names_The_Running_Version_And_Nothing_Else(bool canConnect, string status)
+    {
+        const string release = "sha-0123456789ab";
+        using var factory = WithProbe(canConnect).WithWebHostBuilder(builder =>
+            builder.UseSetting(ReadinessResponseWriter.VersionKey, release));
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/health/ready");
+
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            new[] { $"status={status}", $"version={release}" },
+            body.RootElement.EnumerateObject().Select(field => $"{field.Name}={field.Value.GetString()}").ToArray());
+    }
+
+    [Fact]
+    public async Task Ready_Reports_A_Build_Without_A_Version_As_Dev()
+    {
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting(ReadinessResponseWriter.VersionKey, " "));
+        using var client = factory.CreateClient();
+
+        using var body = JsonDocument.Parse(await client.GetStringAsync("/health/ready"));
+
+        Assert.Equal(ReadinessResponseWriter.UnknownVersion, body.RootElement.GetProperty("version").GetString());
     }
 }
