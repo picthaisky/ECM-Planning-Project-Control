@@ -16,6 +16,8 @@ dist-ssr
 # e2e/visual/**/*.png (checked-in visual baselines) are source-controlled.
 /test-results/
 /playwright-report/
+/playwright-report-sw/
+/playwright-report-smoke/
 /blob-report/
 /playwright/.cache/
 

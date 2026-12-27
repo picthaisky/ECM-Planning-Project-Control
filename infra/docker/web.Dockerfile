@@ -17,6 +17,13 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 
 COPY web/ .
+
+# S13-DO-01 (ADR-0005 US-13.1): the Service Worker cache version is stamped from VITE_BUILD_ID at
+# build time (vite.config.ts). Passed in as a build-arg by CI's image job (--build-arg
+# VITE_BUILD_ID=<sha>); when unset (a bare `docker build` locally) vite.config.ts falls back to a
+# dev-<timestamp> so the build still succeeds and the SW still versions, just not from the commit.
+ARG VITE_BUILD_ID=""
+ENV VITE_BUILD_ID=${VITE_BUILD_ID}
 RUN npm run build
 
 # ---- Runtime stage: static files served by nginx, not the Node toolchain ----
@@ -28,6 +35,8 @@ RUN npm run build
 # stale between this file's edits and the next one, not just today's list.
 FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de AS final
 
+# The day of the build (deploy/build-images.sh): a cached layer would keep old packages.
+ARG PACKAGES_AS_OF=""
 RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/*
 
 COPY infra/docker/web.nginx.conf /etc/nginx/conf.d/default.conf

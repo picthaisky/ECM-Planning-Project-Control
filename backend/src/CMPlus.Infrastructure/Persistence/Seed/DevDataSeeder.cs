@@ -17,7 +17,8 @@ public sealed record DevSeedResult(int TenantsCreated, int UsersCreated, int Pro
 /// (docs/db-conventions.md §5) - safe to run any number of times against the same database without
 /// creating duplicates or throwing.
 ///
-/// Not part of any request pipeline: the caller (a console/CI runner, never the WebApi host)
+/// Not part of any request pipeline: the caller (a CI runner, or <see cref="StagingSeedCommand"/>,
+/// which exits before the WebApi host is built)
 /// supplies a <see cref="SeedTenantContext"/> - a mutable <c>ITenantProvider</c> - so this seeder
 /// can legitimately write rows for more than one tenant in a single pass while still going through
 /// the same global tenant query filter and server-side TenantId stamp (ADR-0002) every other write
@@ -34,13 +35,15 @@ public static class DevDataSeeder
 {
     /// <summary>Fixed, documented dev/CI-only credential - never a production secret. Every
     /// seeded user (any tenant, any role) shares this password so QA/dev can log in as any
-    /// seeded account by email alone.</summary>
+    /// seeded account by email alone. It is public (this repository is), so an environment other
+    /// people can reach passes its own password instead - see <see cref="StagingSeedCommand"/>.</summary>
     public const string DevSeedPassword = "Dev@CMPlus2026!";
 
     public static async Task<DevSeedResult> SeedAsync(
         CmPlusDbContext dbContext,
         SeedTenantContext tenantContext,
         IPasswordHasher? passwordHasher = null,
+        string password = DevSeedPassword,
         CancellationToken cancellationToken = default)
     {
         passwordHasher ??= new Pbkdf2PasswordHasher();
@@ -65,12 +68,13 @@ public static class DevDataSeeder
             if (tenantWasCreated)
             {
                 await ApprovalPolicySeeder.SeedDefaultPoliciesAsync(dbContext, tenant.Id, tenantSeed.Project.ContractStart, cancellationToken);
+                await WorkCategorySeeder.SeedDefaultCategoriesAsync(dbContext, tenant.Id, cancellationToken);
             }
 
             foreach (var role in DevSeedData.AllRoles)
             {
                 var email = $"{role.ToString().ToLowerInvariant()}@{tenantSeed.EmailDomain}";
-                var userWasCreated = await GetOrCreateUserAsync(dbContext, tenant.Id, email, role, passwordHasher, cancellationToken);
+                var userWasCreated = await GetOrCreateUserAsync(dbContext, tenant.Id, email, role, password, passwordHasher, cancellationToken);
                 if (userWasCreated)
                 {
                     usersCreated++;
@@ -110,6 +114,7 @@ public static class DevDataSeeder
         Guid tenantId,
         string email,
         Domain.Enums.UserRole role,
+        string password,
         IPasswordHasher passwordHasher,
         CancellationToken cancellationToken)
     {
@@ -121,7 +126,7 @@ public static class DevDataSeeder
             return false;
         }
 
-        var passwordHash = passwordHasher.Hash(DevSeedPassword);
+        var passwordHash = passwordHasher.Hash(password);
 
         var user = new User(tenantId, email, role, passwordHash);
         dbContext.Users.Add(user);

@@ -1,6 +1,10 @@
 import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
+// The Gantt geometry works in local days and its tests use +07:00 dates, as the users do. Without this
+// they fail on every machine that is not in that zone, such as a CI runner in UTC.
+process.env.TZ = 'Asia/Bangkok'
+
 export default defineConfig({
   plugins: [react()],
   test: {

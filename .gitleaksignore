@@ -1,0 +1,19 @@
+# Findings of the secret scan that were read and are not secrets (docs/security/secrets-policy.md section 5).
+# They stand in commits that are already on GitHub, so changing the file would not clear them. Each line is
+# one finding in one commit: the same text in a new commit fails the scan again.
+# Reviewer: the owner of this repository, by merging the pull request that adds a line.
+
+# An empty template value, followed by the name of the next variable.
+d07cc252fd49e769ff9b396079e727c85e439c13:infra/staging/.env.staging.example:cmplus-password-assignment:19
+# Reads of an environment variable, with the published development password (DevSeedPassword) behind them.
+d07cc252fd49e769ff9b396079e727c85e439c13:web/e2e/smoke.spec.ts:cmplus-password-assignment:28
+1da522b0278337a94c160b10cd88699b730a8527:web/src/features/gantt/components/GanttChart.liveSmoke.test.tsx:cmplus-password-assignment:33
+# A wrong password on purpose, in the test of the login limiter.
+e8948b69a7f29f8d076ae54e9c1b4664958b42d7:backend/tests/CMPlus.Integration.Tests/WebApi/LoginRateLimiterTests.cs:cmplus-password-assignment:63
+# Text for a mocked backend that never checks it.
+e8948b69a7f29f8d076ae54e9c1b4664958b42d7:web/e2e/support/tenantAdminSimulator.ts:cmplus-password-assignment:28
+9ea182f19dec98259486caf271795ff3b0ad76d0:web/e2e/support/eacAdvanced.ts:cmplus-password-assignment:29
+765784248e123a2241423de0fabad3c2c88d4ef5:web/e2e/support/photoOffline.ts:cmplus-password-assignment:44
+765784248e123a2241423de0fabad3c2c88d4ef5:web/e2e/support/photoOffline.ts:cmplus-password-assignment:54
+# The name of a field in a performance report.
+1da522b0278337a94c160b10cd88699b730a8527:tests/perf/aggregate-and-check-fps.py:generic-api-key:215

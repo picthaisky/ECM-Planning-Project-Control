@@ -1,5 +1,7 @@
+using CMPlus.Application.Features.Projects.Commands.SetEacAdvancedInputs;
 using CMPlus.Application.Features.Projects.Commands.SetEacVariantDefault;
 using CMPlus.Application.Features.Projects.Commands.UpdateProject;
+using CMPlus.Application.Features.Projects.Queries.GetProject;
 using CMPlus.Application.Features.Projects.Queries.GetProjects;
 using CMPlus.Domain.Enums;
 using CMPlus.WebApi.ErrorHandling;
@@ -45,6 +47,19 @@ public sealed class ProjectsController(ISender sender) : ControllerBase
     {
         var projects = await sender.Send(new GetProjectsQuery(), cancellationToken);
         return Ok(projects);
+    }
+
+    /// <summary>`GET /api/v1/projects/{projectId}` (US-4.3/4.4) - the Project Info screen's "view"
+    /// half: full project detail incl. the EAC config. Class-level `[Authorize]` only (any
+    /// authenticated tenant user can view their own tenant's project), the same audience as
+    /// <see cref="GetAll"/>; a cross-tenant/unknown id is a bare 404.</summary>
+    [HttpGet("{projectId:guid}")]
+    public async Task<IActionResult> GetById(Guid projectId, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetProjectQuery(projectId), cancellationToken);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ResultProblemMapper.ToActionResult(result.Error, HttpContext.Request.Path);
     }
 
     [HttpPut("{projectId:guid}")]
@@ -93,6 +108,28 @@ public sealed class ProjectsController(ISender sender) : ControllerBase
         Guid projectId, [FromBody] SetEacVariantDefaultRequest request, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new SetEacVariantDefaultCommand(projectId, request.Variant), cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ResultProblemMapper.ToActionResult(result.Error, HttpContext.Request.Path);
+    }
+
+    /// <summary>
+    /// S14-BE-03 (ADR-0007(d)'s deferred Sprint 14 gap): sets `Project.EacManualEtc`/
+    /// `EacCustomPerformanceFactor` - the two advanced EAC inputs `BottomUpEtc`/`CustomPf` need.
+    /// Same role gate as <see cref="SetEacDefault"/> (PM/QS/Executive - ADR-0007(f)'s three roles;
+    /// these inputs feed directly into that same decision) and audited automatically by
+    /// <c>AuditSaveChangesInterceptor</c> - see <see cref="SetEacAdvancedInputsCommand"/>'s remarks.
+    /// Full-representation PUT: both fields are always supplied (either may be null).
+    /// </summary>
+    [HttpPut("{projectId:guid}/eac-advanced-inputs")]
+    [Authorize(Roles = $"{nameof(UserRole.PM)},{nameof(UserRole.QS)},{nameof(UserRole.Executive)}")]
+    public async Task<IActionResult> SetEacAdvancedInputs(
+        Guid projectId, [FromBody] SetEacAdvancedInputsRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SetEacAdvancedInputsCommand(projectId, request.EacManualEtc, request.EacCustomPerformanceFactor),
+            cancellationToken);
 
         return result.IsSuccess
             ? Ok(result.Value)

@@ -102,7 +102,8 @@ public class UpdateProjectCommandTwoLayerBehaviorTests
         var result = await RunThroughPipeline(command, repository);
 
         Assert.True(result.IsFailure);
-        Assert.Contains("RetentionRate", result.Error);
+        // FluentValidation words a property name with spaces: 'Retention Rate'.
+        Assert.Contains("RetentionRate", result.Error?.Replace(" ", string.Empty));
         // The handler (and therefore Project.SetRetentionRate's clamp) was never reached - the
         // validator is a true gate, not merely a client-side convenience that the domain also
         // happens to correct for.
@@ -123,7 +124,7 @@ public class UpdateProjectCommandTwoLayerBehaviorTests
         var result = await RunThroughPipeline(command, repository);
 
         Assert.True(result.IsFailure);
-        Assert.Contains("AdvanceRate", result.Error);
+        Assert.Contains("AdvanceRate", result.Error?.Replace(" ", string.Empty));
         Assert.Equal(0, repository.FindAsyncCallCount);
         Assert.Equal(0, repository.SaveChangesCallCount);
         Assert.Equal(10.00m, project.AdvanceRate);

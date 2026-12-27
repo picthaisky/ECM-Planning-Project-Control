@@ -24,6 +24,9 @@ SQLCMD="/opt/mssql-tools18/bin/sqlcmd"
 # Start SQL Server itself in the background so this script can run init steps against it.
 /opt/mssql/bin/sqlservr &
 SQL_PID=$!
+# This shell is PID 1, which ignores a signal it has no handler for. Without this Docker kills the server
+# after the grace period, and every new release of the staging stack would start with a crash recovery.
+trap 'kill -TERM "$SQL_PID" 2>/dev/null || true' TERM INT
 
 echo "[mssql-init] waiting for SQL Server to accept connections..."
 # Passed via SQLCMDPASSWORD (env var), not -P (P0-SEC-01): sqlcmd reads -P's argument off
@@ -61,5 +64,12 @@ else
   echo "[mssql-init] init scripts complete."
 fi
 
-# Keep the container alive on the SQL Server process; forward its exit code.
-wait "$SQL_PID"
+# Keep the container alive on the SQL Server process; forward its exit code. A signal ends the first
+# `wait` before the server has shut down, so wait until it is gone.
+status=0
+wait "$SQL_PID" || status=$?
+while kill -0 "$SQL_PID" 2>/dev/null; do
+  status=0
+  wait "$SQL_PID" || status=$?
+done
+exit "$status"
