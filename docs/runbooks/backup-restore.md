@@ -58,6 +58,10 @@ BACKUP DATABASE [CMPlusDb]
   WITH INIT, CHECKSUM, COMPRESSION, NAME = 'pre-migration <sha>';
 ```
 
+Staging does this by itself: the `db-prepare` service writes a `COPY_ONLY` backup to the `mssql-backup`
+volume before every deployment ([`staging.md`](staging.md) §3). That volume is on the DB host, so it covers
+a bad migration and not a lost host.
+
 Record it in the drill log (§5) with the promoted image SHA, so a bad migration maps to exactly the
 backup that precedes it.
 
@@ -102,7 +106,7 @@ DBCC CHECKDB ('CMPlusDb') WITH NO_INFOMSGS;
 
 -- Migration history is consistent with the app image being run (no partial/extra migration):
 SELECT MigrationId FROM [__EFMigrationsHistory] ORDER BY MigrationId DESC;
--- The newest row must match the last migration in the image's build (24 as of Sprint 15,
+-- The newest row must match the last migration in the image's build (25 as of Sprint 15,
 -- Sprint15_ApprovalPolicy_SplitSingleActiveIndex) — NOT a newer one from a rolled-back migration.
 
 -- Tenant isolation smoke (no cross-tenant bleed introduced by the restore):

@@ -10,6 +10,10 @@ Pair this with the provider-specific mechanics in
 [`deploy-aws-ecs.md`](deploy-aws-ecs.md) or [`deploy-azure-container-apps.md`](deploy-azure-container-apps.md);
 this file is the *what and in what order*, those are the *how* for a given cloud.
 
+**On the staging stack the pipeline does §0.2, §2 and most of §7 itself** ([`staging.md`](staging.md)):
+`db-prepare` runs the pre-flight checks and takes a backup, `migrate` applies the migrations, and a failure
+of either keeps the new api stopped. The sections below say why, and what stays a human check.
+
 Prerequisite the team does not yet have in this environment: **Docker + a real SQL Server**
 (migrations use SQL Server-specific DDL — `rowversion`, `decimal(18,2)` precision, and **filtered
 unique indexes** — that will not apply to SQLite/InMemory). Nothing below is executable until that
@@ -34,7 +38,9 @@ update`.
      [`artifacts/migrations/20260811_sprint15_approvalpolicy_split_singleactive_index.PREFLIGHT.sql`](../../artifacts/migrations/20260811_sprint15_approvalpolicy_split_singleactive_index.PREFLIGHT.sql).
      It must return **zero rows** before you proceed. On a fresh staging DB it trivially does; keep
      it in the runbook anyway because prod will not be fresh.
-   - For any other filtered unique index a migration adds, write the equivalent
+   - The staging stack runs the same check from `infra/docker/mssql/ops/preflight/` before every
+     deployment.
+   - For any other filtered unique index a migration adds, put a file there with the equivalent
      `GROUP BY <filter scope> HAVING COUNT(*) > 1 WHERE <filter predicate>` probe and require zero
      rows. **Never** let the migration be the thing that discovers the duplicate.
 3. **`OriginalBac` / `OriginalContractValue` backfill sanity (H-02).** The Sprint-10 migration
@@ -65,7 +71,7 @@ algorithm stays pinned to `HS256` (Program.cs `ValidAlgorithms` — the L-02 fix
 
 ---
 
-## 2. Apply the migrations (24 as of Sprint 15)
+## 2. Apply the migrations (25 as of Sprint 15)
 
 - Apply with the app's own migration path or `dotnet ef database update`, **against a real SQL
   Server** — never generate the schema with `EnsureCreated()` (it bypasses the migration history and
@@ -139,7 +145,7 @@ algorithm stays pinned to `HS256` (Program.cs `ValidAlgorithms` — the L-02 fix
 Run these against the deployed staging URL before handing to UAT. Each maps to a guard that only a
 real environment exercises:
 
-1. `GET /health/ready` → **200** with `database` healthy. Then, if you can, briefly cut the DB and
+1. `GET /health/ready` → **200**, `"status":"Healthy"` and the `version` that was deployed. Then, if you can, briefly cut the DB and
    confirm it flips to **503** (proves the probe is wired, not stubbed).
 2. Login with a seeded user → **200 + token**; login with a wrong password and with an unknown email
    → **both** return the same generic `InvalidCredentials`, and take **comparably long** (the L-01
