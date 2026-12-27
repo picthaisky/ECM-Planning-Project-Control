@@ -16,6 +16,10 @@ name: CD (promote)
 # S16-DO-05 once the provider is chosen; until then those steps fail loudly rather than pretend to
 # deploy.
 #
+# STAGING IS NOT DEPLOYED FROM HERE (ADR-0022): Jenkins builds it, publishes to Harbor and has Portainer
+# redeploy the stack, with its own approval, backup and migration (Jenkinsfile, docs/runbooks/staging.md).
+# This workflow is the frame of the production promotion, whose deploy step waits for the 16B decision.
+#
 # ── Rollback plan (DoD: "มี rollback plan เขียนไว้") ──────────────────────────────────────────────
 # APP rollback: because every deploy is keyed by an immutable image SHA, rolling back is just running
 #   this same workflow again with `image_sha` set to the last known-good SHA. No special path needed.
@@ -38,9 +42,8 @@ on:
         required: true
         type: choice
         options:
-          - staging
           - production
-        default: staging
+        default: production
 
 concurrency:
   # One promotion to a given target at a time; a second run queues rather than racing the first.
@@ -107,7 +110,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Install EF Core tools
-        run: dotnet tool install --global dotnet-ef --version 10.0.0
+        run: dotnet tool install --global dotnet-ef --version 10.0.10
 
       # Pre-flight (staging-deploy-checklist.md §0): the filtered-unique-index migrations abort mid-
       # batch if existing data already violates them. Run the dedup probe(s) and fail before touching
@@ -145,7 +148,7 @@ jobs:
           dotnet ef migrations bundle \
             --self-contained -r linux-x64 \
             --project backend/src/CMPlus.Infrastructure/CMPlus.Infrastructure.csproj \
-            --startup-project backend/src/CMPlus.WebApi/CMPlus.WebApi.csproj \
+            --startup-project backend/src/CMPlus.Infrastructure/CMPlus.Infrastructure.csproj \
             --configuration Release \
             -o efbundle
 

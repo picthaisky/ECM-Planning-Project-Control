@@ -456,6 +456,9 @@ jobs:
           args=()
           if [ "${{ matrix.name }}" = "web" ]; then
             args+=(--build-arg "VITE_BUILD_ID=${{ github.sha }}")
+          else
+            # What /health/ready reports.
+            args+=(--build-arg "APP_VERSION=${{ github.sha }}")
           fi
           docker build -f ${{ matrix.dockerfile }} "${args[@]}" -t "${{ steps.image.outputs.ref }}" .
 
@@ -598,13 +601,36 @@ jobs:
           echo "::error::Secret detected. Do NOT just delete the commit - treat the value as"
           echo "::error::compromised and rotate it first. Follow docs/security/secrets-policy.md section 5."
 
+  # The staging deployment (Jenkins -> Harbor -> Portainer, docs/runbooks/staging.md), checked where it can
+  # do no harm: the tests of the deployment scripts and the Jenkinsfile, then the five images and the whole
+  # stack of infra/staging/docker-compose.yml on this runner - first deployment, seed, sign-in, the F-1 and
+  # F-4 checks behind a proxy, and a second deployment with its backup. Jenkins does not run this part,
+  # because its host may be the one production is on. Nothing is published or deployed.
+  # It waits for no other job: it takes the longest, and builds everything itself.
+  staging-stack:
+    name: Staging stack (scripts, images, deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Tests of the deployment scripts
+        run: node --test deploy/*.test.mjs
+
+      - name: Run the stack
+        run: bash deploy/check-stack.sh
+
   # Single required status check for branch protection - covers both stacks, the gitleaks
   # secret scan, and (S1-DO-01) the container image build/scan. Add future required jobs to
   # `needs:` here rather than as separate branch-protection rules.
   ci-required:
     name: CI required checks
     if: always()
-    needs: [backend, frontend, secret-scan, images, migration-smoke]
+    needs: [backend, frontend, secret-scan, images, migration-smoke, staging-stack]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed
