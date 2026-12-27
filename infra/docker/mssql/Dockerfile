@@ -24,9 +24,14 @@ WORKDIR /usr/src/app
 # are EF Core's job, applied by backend-developer/CI, never by this container).
 COPY init/ ./init/
 COPY entrypoint.sh ./entrypoint.sh
+# Checks and backup before the migrations of a deployment (the `db-prepare` service of
+# infra/staging/docker-compose.yml). entrypoint.sh never runs them.
+COPY ops/ ./ops/
 
-RUN chmod +x ./entrypoint.sh \
-    && chown -R mssql:root /usr/src/app
+# /backup exists here so that a new volume mounted on it belongs to mssql, which writes the backups.
+RUN chmod +x ./entrypoint.sh ./ops/pre-migrate.sh \
+    && chown -R mssql:root /usr/src/app \
+    && install -d -o mssql -g root -m 0770 /backup
 
 USER mssql
 

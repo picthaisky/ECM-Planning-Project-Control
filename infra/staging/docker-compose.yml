@@ -1,117 +1,163 @@
-# infra/staging/docker-compose.yml — S16-DO-01 (docs/10. Sprint 16A)
+# infra/staging/docker-compose.yml - the staging stack (S16-DO-01, docs/10. Sprint 16A)
 #
-# Provider-agnostic staging: the production-equivalent topology (api + web + MSSQL + storage) fronted
-# by a TLS-terminating reverse proxy, on a single node (docker-compose or k3s). No AWS/Azure-specific
-# service appears here by design (ADR-0010) — this is exactly what a human can stand up for UAT
-# (US-16.1) before the Sprint-16B cloud decision gate.
+# Portainer creates this stack from the Git repository (Stacks > Add stack > Repository, compose path
+# infra/staging/docker-compose.yml). Jenkins builds the five images, pushes them to Harbor under one tag,
+# and after a person approves sets IMAGE_REGISTRY and IMAGE_TAG and has Portainer redeploy. Setting it up,
+# deploying and rolling back: docs/runbooks/staging.md. Variables: infra/staging/.env.staging.example.
 #
-# HOW THIS DIFFERS FROM infra/docker/docker-compose.yml (the local dev stack):
-#   1. It PULLS the exact api/web images CI built and pushed to GHCR (by SHA), never builds from
-#      source — so staging runs byte-for-byte what CI tested (S16-DO-01 DoD: "ขึ้นระบบจาก image tag
-#      เดียวกับที่ CI สร้าง"). Set IMAGE_REGISTRY + IMAGE_TAG in .env to the CI SHA.
-#   2. It adds a TLS reverse proxy (`proxy`, Caddy) — the DoD's "มี TLS" — which is also the single
-#      public origin: it routes /api/* to the api and everything else to the web SPA. Because web and
-#      api are then same-origin, no CORS is needed (closes sprint-16.md F-3 for this topology).
-#   3. api/web are NOT published to the host — only the proxy is. The app is reachable only over TLS.
+# Rules this file keeps (deploy/compose.test.mjs checks them):
+#   - Every image comes from the registry, all with the same tag: no `build:`, and no file of the
+#     repository is mounted, which Portainer Community Edition cannot do.
+#   - Only the proxy publishes a port. The database is reachable from this stack alone.
+#   - The order of a deployment is part of the stack: mssql, then db-prepare (checks and backup), then
+#     migrate, then api. A step that fails leaves the api of the new release stopped.
 #
-# STORAGE: the running app uses the local-disk IFileStorage adapter (LocalDiskFileStorage), so staging
-# mounts a persistent named volume at the storage root. This is the ONE intentional deviation from the
-# eventual object-storage production shape — the S3/Blob adapter (M-4) lands after the 16B gate, at
-# which point the `minio`/FileStorage__* shape already shown in infra/docker/docker-compose.yml slots
-# in. Documented in docs/runbooks/staging.md.
-#
-# Usage:
-#   cp infra/staging/.env.staging.example infra/staging/.env
-#   # edit infra/staging/.env: IMAGE_TAG (the CI SHA), all secrets, STAGING_DOMAIN
-#   docker compose -f infra/staging/docker-compose.yml --env-file infra/staging/.env pull
-#   docker compose -f infra/staging/docker-compose.yml --env-file infra/staging/.env up -d
-#   # migrations are applied by the gated `migrate` job in .github/workflows/cd.yml, not here.
+# STORAGE: files and photos go to the local-disk IFileStorage adapter on a named volume, the one
+# intentional difference from production until the S3/Blob adapter (M-4) lands after the 16B gate.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-db-env: &db-env
+  MSSQL_APP_DB: ${MSSQL_APP_DB:-CMPlusDb}
+  MSSQL_APP_USER: ${MSSQL_APP_USER:-cmplus_app}
+  MSSQL_APP_PASSWORD: ${MSSQL_APP_PASSWORD:?set MSSQL_APP_PASSWORD in the stack}
+
+x-app-db: &app-db
+  ConnectionStrings__CmPlusDatabase: "Server=mssql,1433;Database=${MSSQL_APP_DB:-CMPlusDb};User Id=${MSSQL_APP_USER:-cmplus_app};Password=${MSSQL_APP_PASSWORD};TrustServerCertificate=True"
 
 services:
-  proxy:
-    image: caddy:2.8-alpine
-    depends_on:
-      - api
-      - web
-    ports:
-      - "80:80"     # Caddy redirects 80 -> 443
-      - "443:443"
-    environment:
-      STAGING_DOMAIN: "${STAGING_DOMAIN:-localhost}"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data      # persists the internal CA / issued certs across restarts
-      - caddy-config:/config
+  mssql:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY in the stack}/cmplus-mssql:${IMAGE_TAG:?set IMAGE_TAG in the stack}
     restart: unless-stopped
-
-  api:
-    image: "${IMAGE_REGISTRY:?set IMAGE_REGISTRY in .env}/api:${IMAGE_TAG:?set IMAGE_TAG (the CI git SHA) in .env}"
+    # Every release recreates this container. SQL Server needs the time to write its data and stop.
+    stop_grace_period: 60s
     environment:
-      ASPNETCORE_ENVIRONMENT: "Staging"   # NOT Development: enables HSTS + the strict fallback authz
-      ConnectionStrings__CmPlusDatabase: "Server=mssql,1433;Database=${MSSQL_APP_DB:-CMPlusDb};User Id=${MSSQL_APP_USER:-cmplus_app};Password=${MSSQL_APP_PASSWORD:?set MSSQL_APP_PASSWORD in .env};TrustServerCertificate=True"
-      # Local-disk storage adapter (see header) — persistent volume below.
-      Storage__LocalRootPath: "/var/cmplus/storage"
-      # JWT — signing key is a secret, never defaulted.
-      Jwt__SigningKey: "${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}"
-      Jwt__Issuer: "${JWT_ISSUER:-CMPlus}"
-      Jwt__Audience: "${JWT_AUDIENCE:-CMPlusClients}"
-      # EPPlus: staging may run the non-commercial licence for functional testing; production must set
-      # Excel__CommercialLicenseKey (sprint-16.md / staging-deploy-checklist.md §1).
-      Excel__CommercialLicenseKey: "${EXCEL_COMMERCIAL_LICENSE_KEY:-}"
-      # sprint-16.md F-1: the api sits behind the `proxy` above, so the per-IP login rate limiter must
-      # read the real client IP from X-Forwarded-For — trusting ONLY the proxy network, never all
-      # proxies (a trust-all config lets clients spoof the header and defeat the limiter). The
-      # ForwardedHeaders wiring that consumes this is added to Program.cs in the F-1 code fix; the
-      # trusted network is the compose network's subnet.
-      ForwardedHeaders__KnownNetwork: "${PROXY_KNOWN_NETWORK:-}"
+      <<: *db-env
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: ${MSSQL_PID:?choose the SQL Server edition, such as Developer or Express}
+      # SQL Server takes up to 80 % of the host's memory unless told otherwise.
+      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-2048}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in the stack}
     volumes:
-      - cmplus-storage:/var/cmplus/storage
+      - mssql-data:/var/opt/mssql
+      - mssql-backup:/backup
+    networks: [internal]
+    logging: *logging
+    healthcheck:
+      # As the app user in the app database: healthy means entrypoint.sh has finished creating both.
+      # `sa` answers before that, and the first migration would then run too early.
+      test:
+        - CMD-SHELL
+        - >-
+          SQLCMDPASSWORD="$$MSSQL_APP_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost
+          -U "$$MSSQL_APP_USER" -d "$$MSSQL_APP_DB" -C -b -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Checks the data the migrations depend on, and writes a backup to the mssql-backup volume.
+  db-prepare:
+    image: ${IMAGE_REGISTRY:?}/cmplus-mssql:${IMAGE_TAG:?}
+    restart: "no"
+    entrypoint: ["/bin/bash", "/usr/src/app/ops/pre-migrate.sh"]
+    environment:
+      <<: *db-env
+      DEPLOY_TAG: ${IMAGE_TAG:?}
+      BACKUP_KEEP: ${BACKUP_KEEP:-10}
+    volumes:
+      - mssql-backup:/backup
+    networks: [internal]
+    logging: *logging
     depends_on:
       mssql:
         condition: service_healthy
+
+  # The EF Core migrations of this release (infra/docker/migrator.Dockerfile).
+  migrate:
+    image: ${IMAGE_REGISTRY:?}/cmplus-migrator:${IMAGE_TAG:?}
+    restart: "no"
+    environment: *app-db
+    networks: [internal]
+    logging: *logging
+    depends_on:
+      db-prepare:
+        condition: service_completed_successfully
+
+  # Creates the UAT accounts when STAGING_SEED_PASSWORD is set (StagingSeedCommand). Nothing waits for it.
+  seed:
+    image: ${IMAGE_REGISTRY:?}/cmplus-api:${IMAGE_TAG:?}
+    restart: "no"
+    command: ["seed-staging"]
+    environment:
+      <<: *app-db
+      ASPNETCORE_ENVIRONMENT: Staging
+      STAGING_SEED_PASSWORD: ${STAGING_SEED_PASSWORD:-}
+    networks: [internal]
+    logging: *logging
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    image: ${IMAGE_REGISTRY:?}/cmplus-api:${IMAGE_TAG:?}
     restart: unless-stopped
-    # HEALTHCHECK (GET /health/live) is baked into api.Dockerfile.
+    environment:
+      <<: *app-db
+      ASPNETCORE_ENVIRONMENT: Staging # not Development: HSTS and the strict fallback authorization
+      # sprint-16.md F-4. 127.0.0.1 is the container's own health check.
+      AllowedHosts: "${STAGING_HOST:?set STAGING_HOST in the stack};127.0.0.1"
+      Storage__LocalRootPath: /var/cmplus/storage
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in the stack}
+      Jwt__Issuer: ${JWT_ISSUER:-CMPlus}
+      Jwt__Audience: ${JWT_AUDIENCE:-CMPlusClients}
+      # Staging may run EPPlus under its non-commercial licence; production must set this.
+      Excel__CommercialLicenseKey: ${EXCEL_COMMERCIAL_LICENSE_KEY:-}
+      # sprint-16.md F-1: X-Forwarded-For is trusted from this stack's own network only.
+      ForwardedHeaders__KnownNetwork: ${STACK_SUBNET:-172.30.5.0/24}
+    volumes:
+      - cmplus-storage:/var/cmplus/storage
+    networks: [internal]
+    logging: *logging
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
-    # VITE_BUILD_ID is baked into this image at CI build time; pulling the CI image preserves the
-    # Service-Worker cache-bust — do not rebuild here.
-    image: "${IMAGE_REGISTRY:?set IMAGE_REGISTRY in .env}/web:${IMAGE_TAG:?set IMAGE_TAG (the CI git SHA) in .env}"
-    depends_on:
-      - api
+    image: ${IMAGE_REGISTRY:?}/cmplus-web:${IMAGE_TAG:?}
     restart: unless-stopped
-    # HEALTHCHECK is baked into web.Dockerfile.
+    networks: [internal]
+    logging: *logging
 
-  mssql:
-    build:
-      context: ../docker/mssql
-      dockerfile: Dockerfile
-    image: cmplus/mssql:staging
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: "${MSSQL_PID:-Developer}"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}"
-      MSSQL_APP_DB: "${MSSQL_APP_DB:-CMPlusDb}"
-      MSSQL_APP_USER: "${MSSQL_APP_USER:-cmplus_app}"
-      MSSQL_APP_PASSWORD: "${MSSQL_APP_PASSWORD:?set MSSQL_APP_PASSWORD in .env}"
-    ports:
-      # Admin-plane port carrying the sa/app password — loopback only, never the LAN.
-      - "127.0.0.1:${MSSQL_HOST_PORT:-1433}:1433"
-    volumes:
-      - mssql-data:/var/opt/mssql
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -N -Q \"SELECT 1\" || exit 1"
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
+  # Plain HTTP for the HTTPS proxy in front of this stack. The Caddyfile is inside the image.
+  proxy:
+    image: ${IMAGE_REGISTRY:?}/cmplus-proxy:${IMAGE_TAG:?}
     restart: unless-stopped
+    environment:
+      OUTER_PROXY_CIDR: ${OUTER_PROXY_CIDR:?set OUTER_PROXY_CIDR to the address the HTTPS proxy comes from}
+    ports:
+      - "${PROXY_BIND:-0.0.0.0}:${PROXY_PORT:?set PROXY_PORT to a free port of the host}:8080"
+    networks: [internal]
+    logging: *logging
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: ${STACK_SUBNET:-172.30.5.0/24}
 
 volumes:
   mssql-data:
+  mssql-backup:
   cmplus-storage:
-  caddy-data:
-  caddy-config:

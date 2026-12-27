@@ -1,25 +1,44 @@
-# infra/staging/Caddyfile — S16-DO-01 TLS reverse proxy for staging.
+# infra/staging/Caddyfile - the single origin of the staging stack (S16-DO-01).
 #
-# Single public origin over HTTPS. Routes /api/* to the api container and everything else to the web
-# SPA, so web and api are same-origin (no CORS needed — sprint-16.md F-3). Caddy sets X-Forwarded-For
-# / X-Forwarded-Proto / X-Forwarded-Host on every proxied request; the api's ForwardedHeaders wiring
-# (F-1) trusts them because they arrive from this proxy on the compose network.
+# Copied into the cmplus-proxy image (infra/docker/proxy.Dockerfile). web and api are same-origin behind
+# it, so no CORS is needed (sprint-16.md F-3).
 #
-# TLS: `tls internal` issues a cert from Caddy's own local CA — right for a staging box with no public
-# DNS. For a staging host that DOES have a real public hostname + reachable ports 80/443, delete the
-# `tls internal` line and Caddy will obtain a real Let's Encrypt cert automatically for $STAGING_DOMAIN.
+# TLS ends at the HTTPS proxy in front of this stack, and this listens on plain HTTP behind it. The PWA
+# needs a certificate browsers trust: a service worker does not register on a self-signed one.
+#
+# F-1 (sprint-16.md): the login limiter of the api needs each client's own address.
+#   - OUTER_PROXY_CIDR is the address, or addresses separated by spaces, this Caddy sees that proxy come
+#     from. X-Forwarded-* from anywhere else is ignored.
+#   - trusted_proxies_strict reads X-Forwarded-For from the right and stops at the first address that is
+#     not a trusted proxy. Without it the leftmost value wins, which a client can write itself whenever
+#     the outer proxy appends to the header instead of replacing it.
+#   - The api trusts exactly one hop (ForwardedHeadersSetup), so it gets one address and not a list.
+{
+	admin off
+	persist_config off
+	servers {
+		trusted_proxies static {$OUTER_PROXY_CIDR}
+		trusted_proxies_strict
+	}
+}
 
-{$STAGING_DOMAIN:localhost} {
-	tls internal
-
+:8080 {
 	encode gzip
 
-	# API first — most specific wins.
 	handle /api/* {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
-	# Everything else is the SPA.
+	# /health/ready reports the running version. Without this route the SPA would answer it with its
+	# index.html and a 200, also while the api is down.
+	handle /health/* {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
 	handle {
 		reverse_proxy web:8080
 	}

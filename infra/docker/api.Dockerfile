@@ -45,6 +45,15 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 WORKDIR /app
 COPY --from=build /app/publish .
 
+# The root of uploaded files and photos (Storage__LocalRootPath). It exists here so that a new volume
+# mounted on it belongs to the non-root user below; otherwise it is root's and every upload fails.
+RUN install -d -o app -g app -m 0750 /var/cmplus/storage
+
+# What /health/ready reports, and what the deployment waits for (deploy/portainer.mjs wait-healthy).
+# Last, so that a new version does not invalidate the layers above.
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}
+
 # Non-root: the base image ships a pre-created unprivileged "app" user (uid 1654);
 # no need to create one ourselves.
 USER app

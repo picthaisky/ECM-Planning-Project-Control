@@ -1,0 +1,8 @@
+# Linux reads these: a shell, Jenkins and Caddy break on a CR, whatever a Windows checkout prefers.
+Jenkinsfile text eol=lf
+*.sh text eol=lf
+*.mjs text eol=lf
+*Dockerfile text eol=lf
+infra/**/*.yml text eol=lf
+infra/staging/Caddyfile text eol=lf
+infra/docker/mssql/**/*.sql text eol=lf
