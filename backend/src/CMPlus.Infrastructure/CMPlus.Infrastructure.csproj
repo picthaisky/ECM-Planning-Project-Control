@@ -3,26 +3,26 @@
   <ItemGroup>
     <!-- EF Core 10 + MSSQL live in Infrastructure only (ADR-0001). No entity/DbContext code yet -
          this is Phase 0 scaffolding; the DbContext lands in Sprint 1. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10">
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <!-- JWT issuance (S2-BE-01). Password hashing deliberately uses only the BCL's
          Rfc2898DeriveBytes (PBKDF2) - no extra package - since Microsoft.Extensions.Identity.Core
          is not available in this solution's restore sources. -->
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.10" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
     <!-- S13-DB-01: IdempotencyKeyCleanupService is a BackgroundService (Microsoft.Extensions.Hosting.Abstractions) -
          not otherwise pulled in transitively by anything else this project references. -->
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
     <!-- S3-BE-03: Excel import/export templates. EPPlus 8's license (Polyform Noncommercial /
          commercial) must be set at runtime via ExcelPackage.License - see ExcelPackageLicense.cs.
          CM+ is a commercial product: a real commercial license key must replace the NonCommercial
          default (Import:Excel:LicenseType/LicenseKeyOrName in configuration) before production use -
          flagged the same way the golden-file provenance gap is flagged, not silently shipped. -->
-    <PackageReference Include="EPPlus" Version="8.5.4" />
+    <PackageReference Include="EPPlus" Version="8.7.4" />
     <!-- Direct pin (S3-QA-02/security follow-up): EPPlus 8.5.4 transitively pulls
          System.Security.Cryptography.Xml 10.0.7, which carries 5 High-severity advisories fixed in
          10.0.10 - the same .NET 10 servicing line every other Microsoft.* package in this solution
