@@ -8,7 +8,7 @@
          GetPhotoContentQueryHandler logs a Warning, with the photo id (never the storage key), when
          a Photo row exists but its blob is missing from storage, instead of letting a raw
          FileNotFoundException reach GlobalExceptionHandler as an unhandled 500. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
