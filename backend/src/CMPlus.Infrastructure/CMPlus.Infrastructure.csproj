@@ -13,7 +13,7 @@
          Rfc2898DeriveBytes (PBKDF2) - no extra package - since Microsoft.Extensions.Identity.Core
          is not available in this solution's restore sources. -->
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <!-- S13-DB-01: IdempotencyKeyCleanupService is a BackgroundService (Microsoft.Extensions.Hosting.Abstractions) -
          not otherwise pulled in transitively by anything else this project references. -->
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.10" />
