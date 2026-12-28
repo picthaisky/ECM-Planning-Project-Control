@@ -35,6 +35,29 @@ GitHub Actions still checks every pull request and publishes `api` and `web` to 
 
 Do it in this order. Each step can be checked before the next.
 
+### 1.0 The host
+
+Staging has a host of its own, apart from the one other products are in production on (decided 2026-12-28).
+Jenkins, Harbor and Portainer stay where they are. The host needs:
+
+- Linux on x86-64 (SQL Server has no ARM image), Docker with Compose, 4 GB of memory for this stack, and disk
+  space for the database, its ten backups and the images of a few releases.
+- **To Portainer, one way.** *Environments → Add environment → Docker Standalone*:
+  - *Agent*, when the Portainer server can reach this host. It shows the command to run on the host. Port 9001
+    must be open to the Portainer server and to nobody else: who reaches the agent controls Docker here.
+  - *Edge Agent*, when it cannot. This host then calls Portainer, and no port is opened.
+- **To Harbor**, by the same name as in `ECM_IMAGE_REGISTRY`: `docker pull` runs here, not on Portainer's host. A
+  certificate of a private authority goes in `/etc/docker/certs.d/<harbor>/ca.crt`, a Harbor without HTTPS in
+  `insecure-registries` of `/etc/docker/daemon.json`.
+- **From the HTTPS proxy only**, on `PROXY_PORT`. Set `PROXY_BIND` to this host's private address. Docker puts its
+  own rules before those of a host firewall such as ufw, so restrict the port in the `DOCKER-USER` chain or in the
+  network's firewall, not in ufw. Nothing else of the stack has a port.
+- `OUTER_PROXY_CIDR` is then the address of the machine the HTTPS proxy runs on, `/32`, as this host sees it, and
+  not the gateway of `STACK_SUBNET`.
+
+Check it before going on: on the new host, `docker pull <harbor>/<any image it may read>` works after
+`docker login`, and Portainer shows the environment as up.
+
 ### 1.1 Harbor
 
 1. Create a private project for CM+.
@@ -50,7 +73,7 @@ Credentials:
 | Id | Kind | What |
 | --- | --- | --- |
 | `harbor-robot-push-cmplus` | Username with password | The push robot |
-| `portainer-api-key-staging` | Secret text | An access token of a Portainer user that is not an administrator and manages only this environment |
+| `portainer-api-key-staging` | Secret text | An access token of a Portainer user that is not an administrator and manages only the staging environment |
 | `ecm-staging-smoke` | Username with password | A UAT account, e-mail and password. Needed from step 1.4 on |
 
 Global environment variables (Manage Jenkins → System):
@@ -75,14 +98,14 @@ none is needed.
 Run it once. With `ECM_STAGING_HEALTH_URL` unset it stops after *Publish*, and Harbor then has five images with
 the same tag. Write the tag down for the next step.
 
-The host needs Docker 26 or newer, and 3 GB of free memory while *Migration test* runs.
+The host of Jenkins needs Docker 26 or newer, and 3 GB of free memory while *Migration test* runs.
 
 ### 1.3 Portainer
 
-1. **Registries → Add registry → Custom**: Harbor, with the pull robot. In the environment's registry access,
-   allow it for the team of the user whose token Jenkins has (step 1.2).
-2. Make sure the range in `STACK_SUBNET` is free: `docker network inspect $(docker network ls -q) -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}'`.
-3. **Stacks → Add stack → Repository**:
+1. **Registries → Add registry → Custom**: Harbor, with the pull robot. In the registry access of the
+   environment of step 1.0, allow it for the team of the user whose token Jenkins has (step 1.2).
+2. On the staging host, make sure the range in `STACK_SUBNET` is free: `docker network inspect $(docker network ls -q) -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}'`.
+3. In that environment, **Stacks → Add stack → Repository**:
    - name `cmplus-staging`, reference `refs/heads/main`, compose path `infra/staging/docker-compose.yml`
    - authentication off (public repository)
    - **GitOps updates off**: Jenkins is the only one that deploys
@@ -95,7 +118,7 @@ The same can be done with `node deploy/portainer.mjs create`.
 
 ### 1.4 The public address, and the accounts
 
-1. Have the HTTPS proxy in front send `<staging-host>` to `PROXY_PORT` of this host. It must pass on `Host`,
+1. Have the HTTPS proxy in front send `<staging-host>` to `PROXY_PORT` of the staging host. It must pass on `Host`,
    and set `X-Forwarded-For` and `X-Forwarded-Proto`. The certificate must be one browsers trust, or the
    service worker does not register and offline work (uat-plan.md §5.13, §6.1) cannot be tested.
 2. Open `https://<staging-host>/health/ready`: `{"status":"Healthy","version":"sha-…"}`.
