@@ -75,6 +75,7 @@ describe('ProjectInfoPage', () => {
     expect(api.getImportJobHistory).toHaveBeenCalledWith('project-1')
 
     await waitFor(() => expect(screen.getByText('ตั้งค่า EAC ขั้นสูง')).toBeInTheDocument())
-    expect(screen.getByLabelText(/Bottom-Up ETC/)).toHaveValue(760000)
+    // The field appears first and is filled by an effect after that, so its value has to be waited for.
+    await waitFor(() => expect(screen.getByLabelText(/Bottom-Up ETC/)).toHaveValue(760000))
   })
 })
